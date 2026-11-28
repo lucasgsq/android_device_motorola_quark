@@ -17,13 +17,12 @@ This change does not format, erase, initialize or otherwise overwrite the
 partition.  It only makes the existing block device discoverable through the
 normal TWRP volume table so the standard BCB implementation can operate.
 
-## Experimental image
+## Quark release image
 
-The repository release contains an experimental image produced from the
+The repository release contains an image produced from the
 hash-verified official `twrp-3.7.0_9-0-quark.img`.  Its only ramdisk-content
 change is the equivalent `/misc` declaration in `etc/recovery.fstab`.  The
 kernel, DTB, second stage and command line remain unchanged.
 
-The image is not an official TeamWin release.  Prefer temporary boot testing
-and retain a known-good recovery image.  Never zero the whole `misc` partition
-as a workaround; it can contain data outside the bootloader-message region.
+The maintainer validated this image on a Motorola Quark. It is distributed
+by this fork. Never zero the whole `misc` partition as a workaround.
