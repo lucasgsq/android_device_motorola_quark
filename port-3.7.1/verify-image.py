@@ -36,7 +36,7 @@ while offset+110<=len(ramdisk):
     start=align(offset+110+namesize,4)
     if start+size>len(ramdisk):
         raise SystemExit("Truncated ramdisk file")
-    if name==b"etc/recovery.fstab":
+    if name in (b"etc/recovery.fstab", b"system/etc/recovery.fstab"):
         fstab=ramdisk[start:start+size]
     if name==b"TRAILER!!!":
         break

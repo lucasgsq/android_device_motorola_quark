@@ -7,6 +7,8 @@ TARGET_CPU_ABI := armeabi-v7a
 TARGET_CPU_ABI2 := armeabi
 TARGET_USES_64_BIT_BINDER := true
 TARGET_BOARD_PLATFORM := apq8084
+# Android 12.1 installs recovery dependencies under /vendor in the ramdisk.
+TARGET_COPY_OUT_VENDOR := vendor
 
 BOARD_BOOTIMG_HEADER_VERSION := 0
 BOARD_KERNEL_BASE := 0x00000000
