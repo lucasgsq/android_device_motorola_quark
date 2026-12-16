@@ -1,0 +1,81 @@
+name: Quark TWRP 3.7.1 prototype
+on:
+  push:
+    branches: [test/quark-twrp-3.7.1]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recovery:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the validated Quark recovery kernel
+        uses: actions/download-artifact@v4
+        with:
+          name: quark-f2fs-kernel
+          run-id: 46212550512
+          github-token: ${{ github.token }}
+          path: recovery-kernel
+      - name: Verify the recovery kernel
+        run: |
+          mkdir -p evidence
+          printf '%s  %s\n' \
+            d3b7151422d69b0b29e7b3962ad4b812b3e6e282551d8dd52469d1bd6ee44691 \
+            recovery-kernel/arch/arm/boot/zImage-dtb | sha256sum -c
+          grep -qx '# CONFIG_KSU is not set' recovery-kernel/quark-kernel.config
+      - name: Set up the build host
+        run: |
+          # These SDKs are unused on this disposable GitHub runner.
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost
+          df -h "$GITHUB_WORKSPACE"
+          sudo apt-get update -qq
+          sudo apt-get install -y bc bison build-essential flex gperf libncurses5-dev \
+            libssl-dev libxml2-utils rsync unzip zip zlib1g-dev
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl --fail --silent --show-error --location \
+            https://storage.googleapis.com/git-repo-downloads/repo \
+            -o "$RUNNER_TEMP/bin/repo"
+          chmod +x "$RUNNER_TEMP/bin/repo"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Sync the pinned recovery base
+        run: |
+          set -o pipefail
+          mkdir -p aosp
+          cd aosp
+          repo init --depth=1 --partial-clone -u \
+            https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git \
+            -b twrp-12.1
+          test "$(git -C .repo/manifests rev-parse HEAD)" = 6dc117d9cbd08430daa16db2013560e1c4017fa8
+          mkdir -p .repo/local_manifests
+          cp "$GITHUB_WORKSPACE/port-3.7.1/manifest/quark.xml" .repo/local_manifests/
+          repo sync -c -j4 --no-tags --fail-fast 2>&1 | tee "$GITHUB_WORKSPACE/evidence/sync.log"
+          repo manifest -r > "$GITHUB_WORKSPACE/evidence/manifest.xml"
+          test "$(git -C bootable/recovery rev-parse HEAD)" = 5c3d206a5eeb3d446bcda8248a405a4b278bab5c
+      - name: Compile recovery
+        run: |
+          set -o pipefail
+          cd aosp
+          mkdir -p device/motorola/quark/prebuilt
+          cp -a "$GITHUB_WORKSPACE/port-3.7.1/device/motorola/quark/." device/motorola/quark/
+          cp "$GITHUB_WORKSPACE/recovery-kernel/arch/arm/boot/zImage-dtb" device/motorola/quark/prebuilt/
+          export ALLOW_MISSING_DEPENDENCIES=true
+          export OUT_DIR="$PWD/out"
+          source build/envsetup.sh
+          lunch twrp_quark-eng
+          m -j4 recoveryimage 2>&1 | tee "$GITHUB_WORKSPACE/evidence/build.log"
+          python3 "$GITHUB_WORKSPACE/port-3.7.1/verify-image.py" \
+            "$OUT_DIR/target/product/quark/recovery.img" \
+            device/motorola/quark/prebuilt/zImage-dtb
+          cp "$OUT_DIR/target/product/quark/recovery.img" "$GITHUB_WORKSPACE/evidence/quark-twrp-3.7.1-prototype.img"
+          cd "$GITHUB_WORKSPACE/evidence"
+          sha256sum quark-twrp-3.7.1-prototype.img > SHA256SUMS
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quark-twrp-3.7.1-prototype
+          path: evidence/
+          if-no-files-found: warn

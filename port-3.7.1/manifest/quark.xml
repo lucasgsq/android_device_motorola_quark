@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+    <extend-project name="android_bootable_recovery" path="bootable/recovery"
+        revision="5c3d206a5eeb3d446bcda8248a405a4b278bab5c" />
+</manifest>

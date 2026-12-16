@@ -1,0 +1,5 @@
+on early-init
+    setprop sys.usb.configfs 0
+
+on init
+    write /sys/class/leds/lcd-backlight/brightness 255
