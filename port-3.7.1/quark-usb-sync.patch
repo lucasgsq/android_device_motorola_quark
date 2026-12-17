@@ -1,0 +1,28 @@
+--- a/daemon/usb.cpp
++++ b/daemon/usb.cpp
+@@ -726 +726,3 @@
+-static void usb_ffs_open_thread() {
++#include "daemon/quark_usb_sync.h"
++
++static void usb_ffs_open_thread(bool use_aio) {
+@@ -762,3 +764,11 @@
+-        transport->SetConnection(std::make_unique<UsbFfsConnection>(
+-                std::move(control), std::move(bulk_out), std::move(bulk_in),
+-                std::move(destruction_notifier)));
++        if (use_aio) {
++            transport->SetConnection(std::make_unique<UsbFfsConnection>(
++                    std::move(control), std::move(bulk_out), std::move(bulk_in),
++                    std::move(destruction_notifier)));
++        } else {
++            auto connection = std::make_unique<QuarkUsbSyncConnection>(
++                    std::move(control), std::move(bulk_out), std::move(bulk_in),
++                    std::move(destruction_notifier));
++            transport->SetConnection(
++                    std::make_unique<BlockingConnectionAdapter>(std::move(connection)));
++        }
+@@ -771 +781,4 @@
+-    std::thread(usb_ffs_open_thread).detach();
++    // The Quark kernel's FunctionFS endpoints do not implement asynchronous I/O.
++    const bool use_aio = android::base::GetBoolProperty("ro.adb.nonblocking_ffs", false);
++    if (!use_aio) QuarkUsbSyncConnection::InstallInterruptHandler();
++    std::thread(usb_ffs_open_thread, use_aio).detach();

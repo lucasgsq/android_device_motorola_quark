@@ -54,6 +54,7 @@ jobs:
           repo sync -c -j4 --no-tags --fail-fast 2>&1 | tee "$GITHUB_WORKSPACE/evidence/sync.log"
           repo manifest -r > "$GITHUB_WORKSPACE/evidence/manifest.xml"
           test "$(git -C bootable/recovery rev-parse HEAD)" = 5c3d206a5eeb3d446bcda8248a405a4b278bab5c
+          test "$(git -C packages/modules/adb rev-parse HEAD)" = c302c5023ba271cea0b6ece5785bd08e421d1dc1
       - name: Compile recovery
         run: |
           set -o pipefail
@@ -64,6 +65,9 @@ jobs:
           git -C bootable/recovery apply "$GITHUB_WORKSPACE/port-3.7.1/omit-twrp-app.patch"
           git -C bootable/recovery apply --unidiff-zero \
             "$GITHUB_WORKSPACE/port-3.7.1/quark-volume-wake.patch"
+          git -C packages/modules/adb apply --unidiff-zero \
+            "$GITHUB_WORKSPACE/port-3.7.1/quark-usb-sync.patch"
+          cp "$GITHUB_WORKSPACE/port-3.7.1/quark_usb_sync.h" packages/modules/adb/daemon/
           export ALLOW_MISSING_DEPENDENCIES=true
           export OUT_DIR="$PWD/out"
           source build/envsetup.sh
