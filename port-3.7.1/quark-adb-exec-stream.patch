@@ -1,0 +1,53 @@
+--- a/daemon/shell_service.h
++++ b/daemon/shell_service.h
+@@ -32,0 +33 @@
++    kUnframed,
+--- a/daemon/services.cpp
++++ b/daemon/services.cpp
+@@ -322,0 +323,5 @@
++#if defined(__ANDROID_RECOVERY__)
++        // Keep binary exec streams out of the legacy kernel's PTY path.
++        return StartSubprocess(std::string(name), nullptr, SubprocessType::kRaw,
++                               SubprocessProtocol::kUnframed);
++#else
+@@ -324,0 +330 @@
++#endif
+--- a/daemon/shell_service.cpp
++++ b/daemon/shell_service.cpp
+@@ -211,0 +212 @@
++    size_t input_size_ = 0;
+@@ -469 +470 @@
+-        // Required for shell protocol: create another socketpair to intercept data.
++        // Intercept framed shell and unframed exec data to monitor disconnects.
+@@ -673 +674,9 @@
+-    if (!input_bytes_left_) {
++    if (!input_bytes_left_ && protocol_ == SubprocessProtocol::kUnframed) {
++        const int bytes = adb_read(protocol_sfd_, input_->data(), input_->data_capacity());
++        if (bytes <= 0) {
++            return &protocol_sfd_;
++        }
++        if (stdinout_sfd_ != -1) {
++            input_size_ = input_bytes_left_ = bytes;
++        }
++    } else if (!input_bytes_left_) {
+@@ -697 +706 @@
+-                    input_bytes_left_ = input_->data_length();
++                    input_size_ = input_bytes_left_ = input_->data_length();
+@@ -721 +730 @@
+-        int index = input_->data_length() - input_bytes_left_;
++        const size_t index = input_size_ - input_bytes_left_;
+@@ -750 +759,5 @@
+-    if (bytes > 0 && !output_->Write(id, bytes)) {
++    if (bytes <= 0) return nullptr;
++    const bool written = protocol_ == SubprocessProtocol::kUnframed
++            ? WriteFdExactly(protocol_sfd_, output_->data(), bytes)
++            : output_->Write(id, bytes);
++    if (!written) {
+@@ -752 +765 @@
+-            PLOG(ERROR) << "error reading protocol FD " << protocol_sfd_.get();
++            PLOG(ERROR) << "error writing protocol FD " << protocol_sfd_.get();
+@@ -783,2 +796,2 @@
+-    // If we have an open protocol FD send an exit packet.
+-    if (protocol_sfd_ != -1) {
++    // Only framed shell clients expect an exit packet.
++    if (protocol_ == SubprocessProtocol::kShell && protocol_sfd_ != -1) {
