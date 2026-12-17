@@ -2,6 +2,7 @@
 """Validate the Quark's legacy boot image layout before uploading a candidate."""
 from pathlib import Path
 import gzip
+import lzma
 import struct
 import sys
 
@@ -21,7 +22,9 @@ def align(size, block):
 offset=page+align(kernel_size,page)
 if offset+align(ramdisk_size,page) != len(data):
     raise SystemExit("Recovery ramdisk length or image trailer is unexpected")
-ramdisk=gzip.decompress(data[offset:offset+ramdisk_size])
+payload=data[offset:offset+ramdisk_size]
+ramdisk=(gzip.decompress(payload) if payload.startswith(b"\x1f\x8b")
+         else lzma.decompress(payload, format=lzma.FORMAT_ALONE))
 fstab=None
 offset=0
 while offset+110<=len(ramdisk):

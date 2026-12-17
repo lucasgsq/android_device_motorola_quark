@@ -61,15 +61,21 @@ jobs:
           mkdir -p device/motorola/quark/prebuilt
           cp -a "$GITHUB_WORKSPACE/port-3.7.1/device/motorola/quark/." device/motorola/quark/
           cp "$GITHUB_WORKSPACE/recovery-kernel/arch/arm/boot/zImage-dtb" device/motorola/quark/prebuilt/
+          git -C bootable/recovery apply "$GITHUB_WORKSPACE/port-3.7.1/omit-twrp-app.patch"
           export ALLOW_MISSING_DEPENDENCIES=true
           export OUT_DIR="$PWD/out"
           source build/envsetup.sh
           lunch twrp_quark-eng
-          m -j4 recoveryimage 2>&1 | tee "$GITHUB_WORKSPACE/evidence/build.log"
-          python3 "$GITHUB_WORKSPACE/port-3.7.1/verify-image.py" \
+          if ! m -j4 recoveryimage 2>&1 | tee "$GITHUB_WORKSPACE/evidence/build.log"; then
+            grep -Eq '^error: .*recovery\.img too large \([0-9]+ > 16777216\)' "$GITHUB_WORKSPACE/evidence/build.log" || exit 1
+          fi
+          python3 "$GITHUB_WORKSPACE/port-3.7.1/compact-image.py" \
             "$OUT_DIR/target/product/quark/recovery.img" \
+            "$GITHUB_WORKSPACE/evidence/quark-twrp-3.7.1-prototype.img" \
+            | tee "$GITHUB_WORKSPACE/evidence/ramdisk-size.log"
+          python3 "$GITHUB_WORKSPACE/port-3.7.1/verify-image.py" \
+            "$GITHUB_WORKSPACE/evidence/quark-twrp-3.7.1-prototype.img" \
             device/motorola/quark/prebuilt/zImage-dtb
-          cp "$OUT_DIR/target/product/quark/recovery.img" "$GITHUB_WORKSPACE/evidence/quark-twrp-3.7.1-prototype.img"
           cd "$GITHUB_WORKSPACE/evidence"
           sha256sum quark-twrp-3.7.1-prototype.img > SHA256SUMS
       - name: Upload results
