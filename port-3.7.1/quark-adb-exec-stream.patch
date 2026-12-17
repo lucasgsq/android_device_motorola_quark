@@ -14,12 +14,52 @@
 +#endif
 --- a/daemon/shell_service.cpp
 +++ b/daemon/shell_service.cpp
-@@ -211,0 +212 @@
+@@ -89,0 +90 @@
++#include <chrono>
+@@ -190,0 +192 @@
++    bool DrainUnframedInput();
+@@ -211,0 +214 @@
 +    size_t input_size_ = 0;
-@@ -469 +470 @@
+@@ -469 +472 @@
 -        // Required for shell protocol: create another socketpair to intercept data.
 +        // Intercept framed shell and unframed exec data to monitor disconnects.
-@@ -673 +674,9 @@
+@@ -578,0 +582,4 @@
++                if (protocol_ == SubprocessProtocol::kUnframed && DrainUnframedInput()) {
++                    protocol_sfd_.reset();
++                    return;
++                }
+@@ -596,0 +604,23 @@
++}
++
++bool Subprocess::DrainUnframedInput() {
++    if (!input_size_ || stdinout_sfd_ == -1 || adb_shutdown(stdinout_sfd_, SHUT_WR) != 0) {
++        return false;
++    }
++
++    // exec-in closes its connection after sending stdin. Deliver EOF after the queued bytes
++    // and give the child time to consume them before falling back to the disconnect signal.
++    using Clock = std::chrono::steady_clock;
++    const auto deadline = Clock::now() + std::chrono::seconds(5);
++    adb_pollfd fd = {.fd = stdinout_sfd_.get(), .events = POLLIN};
++    while (Clock::now() < deadline) {
++        const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
++                deadline - Clock::now());
++        const int ready = adb_poll(&fd, 1, static_cast<int>(remaining.count()));
++        if (ready < 0 && errno == EINTR) continue;
++        if (ready <= 0) return false;
++        const int bytes = adb_read(stdinout_sfd_, output_->data(), output_->data_capacity());
++        if (bytes == 0) return true;
++        if (bytes < 0 && errno != EAGAIN && errno != EINTR) return false;
++    }
++    return false;
+@@ -633,0 +664 @@
++                if (protocol_ == SubprocessProtocol::kUnframed) protocol_pfd.fd = -1;
+@@ -643,0 +675 @@
++                protocol_pfd.fd = protocol_sfd_.get();
+@@ -663 +695 @@
+-        if (poll_finished(protocol_pfd.revents)) {
++        if (protocol_pfd.fd != -1 && poll_finished(protocol_pfd.revents)) {
+@@ -673 +705,9 @@
 -    if (!input_bytes_left_) {
 +    if (!input_bytes_left_ && protocol_ == SubprocessProtocol::kUnframed) {
 +        const int bytes = adb_read(protocol_sfd_, input_->data(), input_->data_capacity());
@@ -30,23 +70,23 @@
 +            input_size_ = input_bytes_left_ = bytes;
 +        }
 +    } else if (!input_bytes_left_) {
-@@ -697 +706 @@
+@@ -697 +737 @@
 -                    input_bytes_left_ = input_->data_length();
 +                    input_size_ = input_bytes_left_ = input_->data_length();
-@@ -721 +730 @@
+@@ -721 +761 @@
 -        int index = input_->data_length() - input_bytes_left_;
 +        const size_t index = input_size_ - input_bytes_left_;
-@@ -750 +759,5 @@
+@@ -750 +790,5 @@
 -    if (bytes > 0 && !output_->Write(id, bytes)) {
 +    if (bytes <= 0) return nullptr;
 +    const bool written = protocol_ == SubprocessProtocol::kUnframed
 +            ? WriteFdExactly(protocol_sfd_, output_->data(), bytes)
 +            : output_->Write(id, bytes);
 +    if (!written) {
-@@ -752 +765 @@
+@@ -752 +796 @@
 -            PLOG(ERROR) << "error reading protocol FD " << protocol_sfd_.get();
 +            PLOG(ERROR) << "error writing protocol FD " << protocol_sfd_.get();
-@@ -783,2 +796,2 @@
+@@ -783,2 +827,2 @@
 -    // If we have an open protocol FD send an exit packet.
 -    if (protocol_sfd_ != -1) {
 +    // Only framed shell clients expect an exit packet.
