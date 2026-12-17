@@ -62,6 +62,8 @@ jobs:
           cp -a "$GITHUB_WORKSPACE/port-3.7.1/device/motorola/quark/." device/motorola/quark/
           cp "$GITHUB_WORKSPACE/recovery-kernel/arch/arm/boot/zImage-dtb" device/motorola/quark/prebuilt/
           git -C bootable/recovery apply "$GITHUB_WORKSPACE/port-3.7.1/omit-twrp-app.patch"
+          git -C bootable/recovery apply --unidiff-zero \
+            "$GITHUB_WORKSPACE/port-3.7.1/quark-volume-wake.patch"
           export ALLOW_MISSING_DEPENDENCIES=true
           export OUT_DIR="$PWD/out"
           source build/envsetup.sh

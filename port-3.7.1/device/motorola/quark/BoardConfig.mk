@@ -34,8 +34,6 @@ TARGET_RECOVERY_PIXEL_FORMAT := RGBA_8888
 BOARD_HAS_NO_REAL_SDCARD := true
 RECOVERY_SDCARD_ON_DATA := true
 TW_THEME := portrait_hdpi
-# Keep the recovery usable on Quarks with an inoperative power key.
-TW_NO_SCREEN_TIMEOUT := true
 TW_EXCLUDE_TWRPAPP := true
 TW_EXCLUDE_NANO := true
 TW_EXCLUDE_BASH := true

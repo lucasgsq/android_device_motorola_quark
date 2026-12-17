@@ -1,0 +1,8 @@
+--- a/gui/gui.cpp
++++ b/gui/gui.cpp
+@@ -210 +210,4 @@ bool InputHandler::processInput(int timeout_ms)
+-	if (!blankTimer.isScreenOff()) {
++	// The Quark's volume keys can wake recovery when its power key is unavailable.
++	const bool volume_wake = ev.type == EV_KEY && ev.value == 1 &&
++			(ev.code == KEY_VOLUMEUP || ev.code == KEY_VOLUMEDOWN);
++	if (!blankTimer.isScreenOff() || volume_wake) {
